@@ -39,13 +39,13 @@ final class SimulatedLink {
     func hostRead(into buffer: UnsafeMutableRawBufferPointer, timeout: TimeInterval) throws -> Int {
         condition.lock()
         defer { condition.unlock() }
-        return try readPackets(&toHost, into: buffer, timeout: timeout, isBulk: true)
+        return try readPackets(bulk: true, into: buffer, timeout: timeout)
     }
 
     func hostReadEvent(into buffer: UnsafeMutableRawBufferPointer, timeout: TimeInterval) throws -> Int {
         condition.lock()
         defer { condition.unlock() }
-        return try readPackets(&events, into: buffer, timeout: timeout, isBulk: false)
+        return try readPackets(bulk: false, into: buffer, timeout: timeout)
     }
 
     /// Makes the event pipe unusable for good, as some phones' are, and wakes whoever is reading.
@@ -56,25 +56,31 @@ final class SimulatedLink {
         condition.unlock()
     }
 
-    /// Returns the packets at the head of `queue`, up to and including the first short one.
-    /// Must be called with the condition held.
+    /// Returns the packets at the head of the pipe's queue, up to and including the first short
+    /// one. Must be called with the condition held.
+    ///
+    /// The queue is reached through a `bulk` flag rather than an `inout` argument: passing a
+    /// property `inout` here once broke under optimisation — the optimised build lost track of
+    /// which access was which and either aborted on an exclusivity conflict or never saw the
+    /// phone's reply. Reaching the property directly keeps every access where the compiler
+    /// expects it.
     private func readPackets(
-        _ queue: inout [[UInt8]],
+        bulk: Bool,
         into buffer: UnsafeMutableRawBufferPointer,
-        timeout: TimeInterval,
-        isBulk: Bool
+        timeout: TimeInterval
     ) throws -> Int {
-        if isBulk { bulkReaders += 1 }
-        defer { if isBulk { bulkReaders -= 1 } }
+        if bulk { bulkReaders += 1 }
+        defer { if bulk { bulkReaders -= 1 } }
         let deadline = Date().addingTimeInterval(timeout)
         while true {
-            if abortRequested, isBulk {
+            if abortRequested, bulk {
                 abortRequested = false
                 throw MTPTransportError.aborted
             }
-            if eventsBroken, !isBulk { throw MTPTransportError.stalled }
+            if eventsBroken, !bulk { throw MTPTransportError.stalled }
             if isUnplugged { throw MTPTransportError.disconnected }
             if closed { throw MTPTransportError.closed }
+            var queue = bulk ? toHost : events
             if !queue.isEmpty {
                 var count = 0
                 while let packet = queue.first, count + packet.count <= buffer.count || count == 0 {
@@ -83,6 +89,7 @@ final class SimulatedLink {
                     count += packet.count
                     if packet.count < Self.packetSize { break }    // a short or empty packet ends the USB transfer
                 }
+                if bulk { toHost = queue } else { events = queue }
                 return count
             }
             if !condition.wait(until: deadline) { throw MTPTransportError.timeout }

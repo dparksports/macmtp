@@ -443,8 +443,12 @@ import Testing
         try SimulatedMedia.pseudoRandomBytes(count: 500_000, seed: 61).write(to: directory.appendingPathComponent("cancel-me.bin"))
 
         try await withSession(on: phone) { session in
-            let upload = Task { try await session.upload(fileAt: directory.appendingPathComponent("cancel-me.bin")) }
-            upload.cancel()
+            // Cancelled from its own first instruction, so the upload begins already cancelled.
+            // Cancelling it from here instead would race with the task starting on another core.
+            let upload = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try await session.upload(fileAt: directory.appendingPathComponent("cancel-me.bin"))
+            }
             await #expect(throws: MTPError.self) { try await upload.value }
             #expect(phone.objectCount == 0)
             let ready = await session.isReady
