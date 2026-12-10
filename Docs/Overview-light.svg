@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">
+  <style>
+    .h1 { font: 600 27px -apple-system, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #1D1D1F; }
+    .h2 { font: 400 15px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #6E6E73; }
+    .name { font: 600 17px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #1D1D1F; }
+    .sub { font: 400 13.5px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #6E6E73; }
+    .card { fill: #F5F5F7; stroke: #D2D2D7; stroke-width: 1; }
+    .glyph { fill: #1D1D1F; }
+    .accent { fill: #007AFF; }
+    .wire { stroke: #86868B; stroke-width: 5; stroke-linecap: round; fill: none; }
+    .flow { stroke: #007AFF; stroke-width: 5; stroke-linecap: round; fill: none; }
+  </style>
+
+  <text class="h1" x="40" y="52">Photos and files, over the cable you already have</text>
+  <text class="h2" x="40" y="82">MacMTP speaks the phone's own file-transfer protocol, straight over USB. Nothing is installed on the phone.</text>
+
+  <!-- The Mac -->
+  <rect class="card" x="40" y="110" width="300" height="250" rx="18"/>
+  <rect class="glyph" x="128" y="150" width="124" height="84" rx="8"/>
+  <rect x="140" y="162" width="100" height="60" rx="4" fill="#F5F5F7"/>
+  <rect class="glyph" x="110" y="240" width="160" height="12" rx="6"/>
+  <text class="name" x="190" y="288" text-anchor="middle">Mac</text>
+  <text class="sub" x="190" y="310" text-anchor="middle">macOS 14 or later · the app or the CLI</text>
+
+  <!-- The phone -->
+  <rect class="card" x="620" y="110" width="300" height="250" rx="18"/>
+  <rect class="glyph" x="745" y="146" width="50" height="102" rx="10"/>
+  <rect x="751" y="158" width="38" height="78" rx="4" fill="#F5F5F7"/>
+  <text class="name" x="770" y="288" text-anchor="middle">Android phone</text>
+  <text class="sub" x="770" y="310" text-anchor="middle">unlocked · file transfer on</text>
+
+  <!-- The cable -->
+  <rect class="glyph" x="344" y="227" width="12" height="16" rx="3"/>
+  <rect class="glyph" x="604" y="227" width="12" height="16" rx="3"/>
+  <path class="wire" d="M356 235 H604"/>
+
+  <!-- What crosses it -->
+  <path class="flow" d="M470 196 H402"/>
+  <polygon class="accent" points="402,188 402,204 384,196"/>
+  <text class="sub" x="482" y="201">browse · download</text>
+
+  <path class="flow" d="M490 274 H558"/>
+  <polygon class="accent" points="558,266 558,282 576,274"/>
+  <text class="sub" x="478" y="279" text-anchor="end">drop to upload</text>
+
+  <!-- What the app adds -->
+  <rect class="card" x="40" y="384" width="420" height="96" rx="16"/>
+  <circle class="accent" cx="72" cy="432" r="7"/>
+  <text class="name" x="98" y="422">A queue that waits</text>
+  <text class="sub" x="98" y="446">it finishes when the phone</text>
+  <text class="sub" x="98" y="466">is plugged back in</text>
+
+  <rect class="card" x="500" y="384" width="420" height="96" rx="16"/>
+  <circle class="accent" cx="532" cy="432" r="7"/>
+  <text class="name" x="558" y="422">New photos</text>
+  <text class="sub" x="558" y="446">imports what the last</text>
+  <text class="sub" x="558" y="466">import didn't take</text>
+
+  <rect class="card" x="40" y="494" width="420" height="96" rx="16"/>
+  <circle class="accent" cx="72" cy="542" r="7"/>
+  <text class="name" x="98" y="532">Says what's wrong</text>
+  <text class="sub" x="98" y="556">locked, transfer off, held — each</text>
+  <text class="sub" x="98" y="576">with the steps to take</text>
+
+  <rect class="card" x="500" y="494" width="420" height="96" rx="16"/>
+  <circle class="accent" cx="532" cy="542" r="7"/>
+  <text class="name" x="558" y="532">A report to send</text>
+  <text class="sub" x="558" y="556">diagnostics with serials and</text>
+  <text class="sub" x="558" y="576">folder names left out</text>
+</svg>

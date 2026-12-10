@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520">
+  <style>
+    .h1 { font: 600 27px -apple-system, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #F5F5F7; }
+    .h2 { font: 400 15px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #98989D; }
+    .name { font: 600 17px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #F5F5F7; }
+    .sub { font: 400 13.5px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #98989D; }
+    .card { fill: #1C1C1E; stroke: #38383C; stroke-width: 1; }
+    .tint { fill: #16293F; }
+    .glyph { stroke: #0A84FF; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+    .glyphfill { fill: #0A84FF; }
+  </style>
+
+  <text class="h1" x="40" y="52">When the phone won't connect, MacMTP says why</text>
+  <text class="h2" x="40" y="82">Each hint comes with the steps to take, and opens the matching Settings pane where one helps.</text>
+
+  <!-- Locked -->
+  <rect class="card" x="40" y="110" width="420" height="170" rx="18"/>
+  <circle class="tint" cx="98" cy="174" r="27"/>
+  <rect class="glyph" x="87" y="172" width="22" height="16" rx="3"/>
+  <path class="glyph" d="M92 172 v-5 a6 6 0 0 1 12 0 v5"/>
+  <text class="name" x="144" y="168">The phone shares nothing</text>
+  <text class="sub" x="144" y="196">Unlock it. If it asks about</text>
+  <text class="sub" x="144" y="218">allowing access, choose Allow.</text>
+
+  <!-- Transfer off -->
+  <rect class="card" x="500" y="110" width="420" height="170" rx="18"/>
+  <circle class="tint" cx="558" cy="174" r="27"/>
+  <rect class="glyph" x="546" y="165" width="14" height="18" rx="3"/>
+  <path class="glyph" d="M563 170 h10 M563 178 h10"/>
+  <text class="name" x="604" y="168">File transfer is switched off</text>
+  <text class="sub" x="604" y="196">Pull down the phone's notifications</text>
+  <text class="sub" x="604" y="218">and choose File transfer.</text>
+
+  <!-- Held -->
+  <rect class="card" x="40" y="306" width="420" height="170" rx="18"/>
+  <circle class="tint" cx="98" cy="394" r="27"/>
+  <rect class="glyph" x="85" y="383" width="17" height="17" rx="3"/>
+  <rect class="glyph" x="94" y="389" width="17" height="17" rx="3"/>
+  <text class="name" x="144" y="388">Another app has it</text>
+  <text class="sub" x="144" y="416">MacMTP names the app holding</text>
+  <text class="sub" x="144" y="438">the phone — quit it and replug.</text>
+
+  <!-- Not answering -->
+  <rect class="card" x="500" y="306" width="420" height="170" rx="18"/>
+  <circle class="tint" cx="558" cy="394" r="27"/>
+  <circle class="glyph" cx="558" cy="394" r="11"/>
+  <path class="glyph" d="M558 394 v-7 M558 394 l5 3"/>
+  <text class="name" x="604" y="388">The phone isn't answering</text>
+  <text class="sub" x="604" y="416">Skip hubs; try another cable</text>
+  <text class="sub" x="604" y="438">or port, then replug.</text>
+
+  <text class="sub" x="40" y="500">macmtp scan says the same from a terminal, before any transfer is attempted.</text>
+</svg>

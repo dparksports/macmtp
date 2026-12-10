@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720">
+  <style>
+    .h1 { font: 600 27px -apple-system, 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #F5F5F7; }
+    .h2 { font: 400 15px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #98989D; }
+    .name { font: 600 17px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #F5F5F7; }
+    .sub { font: 400 13.5px -apple-system, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif, sans-serif; fill: #98989D; }
+    .card { fill: #1C1C1E; stroke: #38383C; stroke-width: 1; }
+    .appcard { fill: #16293F; stroke: #2A4A73; stroke-width: 1; }
+    .slab { fill: #2C2C2E; stroke: #38383C; stroke-width: 1; }
+    .accent { fill: #0A84FF; }
+  </style>
+
+  <text class="h1" x="40" y="52">One job per layer</text>
+  <text class="h2" x="40" y="82">Each layer talks only to the one below it. The simulator is why the tests need no phone.</text>
+
+  <!-- The two front ends -->
+  <rect class="appcard" x="240" y="110" width="232" height="80" rx="16"/>
+  <text class="name" x="264" y="142">MacMTP.app</text>
+  <text class="sub" x="264" y="166">browse · upload · import</text>
+
+  <rect class="appcard" x="488" y="110" width="232" height="80" rx="16"/>
+  <text class="name" x="512" y="142">macmtp</text>
+  <text class="sub" x="512" y="166">the same, from a terminal</text>
+
+  <rect class="card" x="240" y="204" width="480" height="80" rx="16"/>
+  <text class="name" x="264" y="236">SupportKit</text>
+  <text class="sub" x="264" y="260">connection help · diagnostics · the quirks table</text>
+
+  <rect class="card" x="240" y="298" width="480" height="80" rx="16"/>
+  <text class="name" x="264" y="330">TransferKit</text>
+  <text class="sub" x="264" y="354">keeps the session · a resumable transfer queue</text>
+
+  <rect class="card" x="240" y="392" width="480" height="80" rx="16"/>
+  <text class="name" x="264" y="424">MTPKit</text>
+  <text class="sub" x="264" y="448">the MTP engine · a simulated phone for the tests</text>
+
+  <rect class="card" x="240" y="486" width="480" height="80" rx="16"/>
+  <text class="name" x="264" y="518">CUSBTransport</text>
+  <text class="sub" x="264" y="542">USB through IOKit, in C</text>
+
+  <rect class="slab" x="240" y="580" width="480" height="80" rx="16"/>
+  <text class="name" x="264" y="612">Android phone</text>
+  <text class="sub" x="264" y="636">MTP over USB · nothing installed on the phone</text>
+
+  <!-- Each layer leans on the one below -->
+  <polygon class="accent" points="473,198 487,198 480,206"/>
+  <polygon class="accent" points="473,292 487,292 480,300"/>
+  <polygon class="accent" points="473,386 487,386 480,394"/>
+  <polygon class="accent" points="473,480 487,480 480,488"/>
+  <polygon class="accent" points="473,574 487,574 480,582"/>
+
+  <text class="sub" x="40" y="700">The tests drive MTPKit's simulated phone — 100 tests in total; the real USB registry is only read, never opened.</text>
+</svg>
