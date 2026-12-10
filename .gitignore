@@ -1,0 +1,15 @@
+# Build output
+.build/
+.swiftpm/
+ci-report.txt
+
+# Xcode, if the package is ever opened there
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+
+# macOS
+.DS_Store
+
+# Downloads in progress, written beside where they will land
+*.macmtp-part
