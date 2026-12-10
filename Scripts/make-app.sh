@@ -67,7 +67,7 @@ cat > "$OUT_DIR/$APP_NAME.app/Contents/Info.plist" <<PLIST
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © 2026 Dan Park. All rights reserved.</string>
+    <string>Copyright © 2026 Dan Park. Licensed under the Apache License, Version 2.0.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>MacMTP adds the photos you import to your photo library when you ask it to.</string>
 </dict>

@@ -124,3 +124,9 @@ Only a device that offers a USB Still Image (PTP/MTP) interface is ever opened. 
 on the bus, such as keyboards and security keys, is only read from the I/O Registry, and some
 of those share vendor IDs with phones, so a device that only offers a keyboard-style interface
 is never treated as a phone.
+
+---
+
+Copyright © 2026 Dan Park.
+Released under the [Apache License 2.0](LICENSE).
+Made with ❤️ in California.
