@@ -119,6 +119,32 @@ static bool is_usb_device(io_object_t entry) {
     return IOObjectConformsTo(entry, kIOUSBHostDeviceClassName) || IOObjectConformsTo(entry, kIOUSBDeviceClassName);
 }
 
+/// Records each process that has a user client attached to `entry` or, two levels down, to
+/// one of its interfaces. That is how another app "holds" a device, as Image Capture holds a
+/// camera. Only reads the registry; opens nothing.
+static void collect_holders(io_object_t entry, int depth, cusbx_device *info) {
+    io_iterator_t children = IO_OBJECT_NULL;
+    if (IORegistryEntryGetChildIterator(entry, kIOServicePlane, &children) != kIOReturnSuccess) return;
+    io_object_t child;
+    while ((child = IOIteratorNext(children))) {
+        char creator[128];
+        read_string(child, "IOUserClientCreator", creator, sizeof(creator));
+        if (creator[0] != '\0' && info->holder_count < CUSBX_MAX_HOLDERS) {
+            bool seen = false;
+            for (int i = 0; i < info->holder_count; i++) {
+                if (strncmp(info->holders[i], creator, sizeof(creator)) == 0) { seen = true; break; }
+            }
+            if (!seen) {
+                memcpy(info->holders[info->holder_count], creator, sizeof(creator));
+                info->holder_count++;
+            }
+        }
+        if (depth < 2) collect_holders(child, depth + 1, info);
+        IOObjectRelease(child);
+    }
+    IOObjectRelease(children);
+}
+
 // MARK: - Enumeration
 
 int cusbx_list_devices(cusbx_device *out, int max_devices) {
@@ -155,6 +181,7 @@ int cusbx_list_devices(cusbx_device *out, int max_devices) {
             }
             IOObjectRelease(children);
         }
+        collect_holders(device, 0, info);
 
         IOObjectRelease(device);
         count++;
@@ -431,11 +458,17 @@ int cusbx_interrupt_read(cusbx_transport *t, uint8_t *buffer, uint32_t *size, ui
         *size = 0;
         return CUSBX_ERR_INVALID;
     }
+    // A read with a timeout is refused outright on an interrupt pipe, so this one waits for an
+    // event and is stopped by `cusbx_abort` or `cusbx_close`, which is what the caller wants.
+    (void)timeout_ms;
     UInt32 received = *size;
-    status = (*t->interface)->ReadPipeTO(t->interface, t->pipe_interrupt_in, buffer, &received, timeout_ms, timeout_ms);
+    status = (*t->interface)->ReadPipe(t->interface, t->pipe_interrupt_in, buffer, &received);
     *size = received;
     end_transfer(t);
-    return finish_transfer(status, received == 0);
+    if (status == CUSBX_OK) return CUSBX_OK;
+    // An abort while closing reads as "closed" to the caller, which is what it means.
+    if (status == kIOReturnAborted) return t->closed ? CUSBX_ERR_CLOSED : CUSBX_ERR_ABORTED;
+    return status;
 }
 
 int cusbx_abort(cusbx_transport *t) {

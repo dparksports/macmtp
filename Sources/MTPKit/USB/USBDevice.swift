@@ -34,7 +34,9 @@ public struct USBInterface: Sendable, Identifiable, Hashable {
         if isHID { return "HID" }
         if isMassStorage { return "Mass storage" }
         if interfaceClass == 0xE0 { return "Audio" }
-        if interfaceClass == 0x0A { return "Communications" }
+        // The pair phones expose beside MTP for a serial connection.
+        if interfaceClass == 0x02 { return "Serial" }
+        if interfaceClass == 0x0A { return "Serial data" }
         if interfaceClass == 0x10 { return "Audio data" }
         return String(format: "class 0x%02X", interfaceClass)
     }
@@ -52,6 +54,8 @@ public struct USBDevice: Sendable, Identifiable, Hashable {
     public let manufacturer: String
     public let serial: String
     public let interfaces: [USBInterface]
+    /// Processes with the device open, as the kernel records them: "pid 431, ptpcamera".
+    public let holders: [String]
 
     public var id: UInt64 { registryID }
 
@@ -65,7 +69,8 @@ public struct USBDevice: Sendable, Identifiable, Hashable {
         product: String,
         manufacturer: String,
         serial: String,
-        interfaces: [USBInterface]
+        interfaces: [USBInterface],
+        holders: [String] = []
     ) {
         self.registryID = registryID
         self.vendorID = vendorID
@@ -77,6 +82,7 @@ public struct USBDevice: Sendable, Identifiable, Hashable {
         self.manufacturer = manufacturer
         self.serial = serial
         self.interfaces = interfaces
+        self.holders = holders
     }
 
     public var name: String {
@@ -152,6 +158,16 @@ public struct USBDevice: Sendable, Identifiable, Hashable {
             }
         }
         self.interfaces = interfaces
+        var holders: [String] = []
+        for index in 0..<Int(raw.holder_count) where index < Int(CUSBX_MAX_HOLDERS) {
+            let creator = withUnsafePointer(to: raw.holders) { table in
+                table.withMemoryRebound(to: (CChar).self, capacity: Int(CUSBX_MAX_HOLDERS) * 128) {
+                    String(cString: $0 + index * 128)
+                }
+            }
+            if !creator.isEmpty { holders.append(creator) }
+        }
+        self.holders = holders
     }
 
     private static func text<T>(_ tuple: T) -> String {

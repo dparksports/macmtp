@@ -24,7 +24,9 @@ import Testing
         #expect(mtp.kind == "MTP")
         #expect(adb.kind == "ADB")
         #expect(hid.kind == "HID")
-        #expect(interface(4, kind: 0x0A, subclass: 0, protocol: 0).kind == "Communications")
+        // The serial pair phones expose beside MTP.
+        #expect(interface(3, kind: 0x02, subclass: 2, protocol: 1).kind == "Serial")
+        #expect(interface(4, kind: 0x0A, subclass: 0, protocol: 0).kind == "Serial data")
     }
 
     @Test func spotsAPhoneThatHasNotSwitchedOnFileTransfer() {
@@ -67,8 +69,14 @@ import Testing
     @Test func listsAttachedDevicesWithoutOpeningThem() throws {
         let devices = try USBDevice.list()
         for device in devices {
-            print("    \(device.summary)")
+            // To stderr, where the test runner doesn't swallow it, so a CI log shows the bus.
+            // Which apps hold a device is left out: a log that gets attached to a release
+            // shouldn't name what was running on the machine that built it.
+            fputs("    \(device.summary)\n", stderr)
             #expect(device.registryID != 0)
+            // Whatever holds a device is recorded in the kernel's own spelling.
+            let spelledByKernel = device.holders.allSatisfy { $0.hasPrefix("pid ") && $0.contains(", ") }
+            #expect(spelledByKernel)
             // A device only counts as usable when it really has a file-transfer interface.
             if device.isUsablePhone { #expect(device.mtpInterface?.isMTP == true) }
         }

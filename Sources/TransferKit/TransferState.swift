@@ -86,6 +86,16 @@ public enum TransferState: Sendable, Equatable {
         return false
     }
 
+    /// Where a finished download landed, when it's finished that way.
+    public var landedAt: URL? {
+        switch self {
+        case .finished(.copied(_, let url)), .finished(.replaced(_, let url)), .finished(.skipped(.alreadyThere(let url))), .finished(.skipped(.sameFile(let url))):
+            return url
+        default:
+            return nil
+        }
+    }
+
     /// How far along, from 0 to 1. Nil unless running.
     public var progress: Double? {
         if case .running(let progress, _, _) = self { return progress }

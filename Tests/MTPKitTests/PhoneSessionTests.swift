@@ -487,7 +487,8 @@ import Testing
     @Test func turnsRefusalsIntoErrorsWithAdvice() async throws {
         let phone = SimulatedPhone()
         try await withSession(on: phone) { session in
-            phone.failNextRequests(1, with: MTPResponseCode.storeFull.rawValue)
+            // Aimed at one operation: the first listing also asks which storage to use.
+            phone.failNextRequests(of: .getObjectHandles, with: MTPResponseCode.storeFull.rawValue)
             do {
                 _ = try await session.list()
                 Issue.record("The phone's refusal should have been reported")

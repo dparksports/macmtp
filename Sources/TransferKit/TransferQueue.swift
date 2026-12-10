@@ -42,7 +42,7 @@ public actor TransferQueue {
     public nonisolated let updates: AsyncStream<[QueueEntry]>
 
     private let continuation: AsyncStream<[QueueEntry]>.Continuation
-    private let options: Options
+    private var options: Options
     private let store: QueueStore?
     private let log: DiagnosticsLog
     private var session: PhoneSession?
@@ -134,6 +134,12 @@ public actor TransferQueue {
         publish()
         // The one under way is marked paused once it stops.
         worker?.cancel()
+    }
+
+    /// Changes what happens when a name is already taken. What's already running is unaffected.
+    public func updatePolicies(downloads: CollisionPolicy? = nil, uploads: CollisionPolicy? = nil) {
+        if let downloads { options.downloads = downloads }
+        if let uploads { options.uploads = uploads }
     }
 
     public func resume() {
@@ -295,6 +301,12 @@ public actor TransferQueue {
         let replacing = exists && policy == .overwrite
         let destination = exists && !replacing ? requested.numberedDuplicate() : requested
 
+        // The destination's folder may not exist yet, as when a whole tree is being mirrored.
+        do {
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        } catch {
+            throw TransferFailure.failed("Couldn't make the folder to copy into: \(error.localizedDescription)")
+        }
         let temporary = Self.temporaryFile(for: transfer.id, beside: destination)
         defer { try? FileManager.default.removeItem(at: temporary) }
         let report = progressReporter(for: transfer.id)

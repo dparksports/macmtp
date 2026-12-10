@@ -28,6 +28,7 @@ final class SimulatedLink {
     private var transferBytes = 0                 // bytes handed to `send` for the transfer in progress
     private var toDevice: [UInt8] = []            // bulk-out bytes waiting for the phone
     private var events: [[UInt8]] = []
+    private var eventsBroken = false
     private(set) var isUnplugged = false
     private var closed = false
     private var abortRequested = false
@@ -47,6 +48,14 @@ final class SimulatedLink {
         return try readPackets(&events, into: buffer, timeout: timeout, isBulk: false)
     }
 
+    /// Makes the event pipe unusable for good, as some phones' are, and wakes whoever is reading.
+    func breakEvents() {
+        condition.lock()
+        eventsBroken = true
+        condition.broadcast()
+        condition.unlock()
+    }
+
     /// Returns the packets at the head of `queue`, up to and including the first short one.
     /// Must be called with the condition held.
     private func readPackets(
@@ -63,6 +72,7 @@ final class SimulatedLink {
                 abortRequested = false
                 throw MTPTransportError.aborted
             }
+            if eventsBroken, !isBulk { throw MTPTransportError.stalled }
             if isUnplugged { throw MTPTransportError.disconnected }
             if closed { throw MTPTransportError.closed }
             if !queue.isEmpty {
@@ -227,7 +237,12 @@ public final class SimulatedPhoneTransport: MTPTransport, @unchecked Sendable {
 /// `makeTransport()` returns the Mac side of the cable. Files survive `unplug()`, so plugging
 /// back in behaves the way it does with a real phone.
 public final class SimulatedPhone: @unchecked Sendable {
-    public static let storageID: UInt32 = 0x00000001
+    /// The ID a simulated phone shares unless its `sharedStorageID` is changed.
+    ///
+    /// Android gives each storage an ID whose high half is random at boot and whose low half
+    /// counts from one, so nothing may assume a particular value. The first real phone tried
+    /// sent this shape, and the engine's guess of 1 was refused.
+    public static let storageID: UInt32 = 0x5A34_0001
     public static let model = "Pixel 9 (simulated)"
 
     private static let capacity: UInt64 = 128 << 30
@@ -243,6 +258,8 @@ public final class SimulatedPhone: @unchecked Sendable {
     private var pendingUpload: PendingUpload?
     /// Refusals to hand back instead of handling requests, in the order they were planted.
     private var failures: [PlantedFailure] = []
+    /// Nil while the phone would tell a computer it has no storage, as phones do while locked.
+    private var storedSharedStorageID: UInt32? = SimulatedPhone.storageID
     private var pendingStrayResponse = false
     private var pendingLeftoverData = false
     private var staleSessionRequested = false
@@ -324,6 +341,33 @@ public final class SimulatedPhone: @unchecked Sendable {
     }
 
     // MARK: Cable
+
+    /// The storage this phone shares, or nil while it tells computers it has none.
+    public var sharedStorageID: UInt32? {
+        get {
+            state.lock()
+            defer { state.unlock() }
+            return storedSharedStorageID
+        }
+        set {
+            state.lock()
+            storedSharedStorageID = newValue
+            state.unlock()
+        }
+    }
+
+    /// Makes the event pipe unusable, as it is on some phones. Files can still be read; changes
+    /// just aren't announced.
+    public func breakEventPipe() {
+        state.lock()
+        link?.breakEvents()
+        state.unlock()
+    }
+
+    /// The ID to quote in a reply. Only read with `state` held; 0 when there's no storage.
+    private var currentStorageID: UInt32 { storedSharedStorageID ?? 0 }
+
+    private var storageIDs: [UInt32] { storedSharedStorageID.map { [$0] } ?? [] }
 
     /// Plugs the cable in and returns the Mac end of it.
     public func makeTransport() -> SimulatedPhoneTransport {
@@ -652,17 +696,19 @@ public final class SimulatedPhone: @unchecked Sendable {
         switch operation {
         case .getStorageIDs:
             var writer = MTPByteWriter()
-            writer.append(uint32s: [Self.storageID])
+            writer.append(uint32s: storageIDs)
             return .data(Data(writer.bytes), code: Self.ok, parameters: [])
         case .getStorageInfo:
-            guard parameters.first == Self.storageID else { return .response(code: MTPResponseCode.invalidStorageID.rawValue, parameters: []) }
+            guard storedSharedStorageID != nil, parameters.first == currentStorageID else {
+                return .response(code: MTPResponseCode.invalidStorageID.rawValue, parameters: [])
+            }
             return .data(storageInfoDataset(), code: Self.ok, parameters: [])
         case .getObjectHandles:
             guard parameters.count >= 3 else { return .response(code: Self.invalidParameter, parameters: []) }
             let storageFilter = parameters[0]
             let formatFilter = UInt16(truncatingIfNeeded: parameters[1])
             let parentFilter = parameters[2]
-            guard storageFilter == 0xFFFFFFFF || storageFilter == Self.storageID else {
+            guard storageFilter == 0xFFFFFFFF || storageFilter == currentStorageID else {
                 return .response(code: MTPResponseCode.invalidStorageID.rawValue, parameters: [])
             }
             var handles: [UInt32] = []
@@ -745,7 +791,7 @@ public final class SimulatedPhone: @unchecked Sendable {
     }
 
     private func sendObjectInfo(parameters: [UInt32], incoming: Data?) -> Outcome {
-        guard parameters.count >= 2, parameters[0] == Self.storageID else {
+        guard parameters.count >= 2, parameters[0] == currentStorageID else {
             return .response(code: MTPResponseCode.invalidStorageID.rawValue, parameters: [])
         }
         let parent: UInt32
@@ -775,7 +821,7 @@ public final class SimulatedPhone: @unchecked Sendable {
         if !isFolder {
             pendingUpload = PendingUpload(handle: handle, format: info.format)
         }
-        return .response(code: Self.ok, parameters: [Self.storageID, parent, handle])
+        return .response(code: Self.ok, parameters: [currentStorageID, parent, handle])
     }
 
     private func setObjectProperty(parameters: [UInt32], incoming: Data?) -> Outcome {
@@ -806,7 +852,7 @@ public final class SimulatedPhone: @unchecked Sendable {
         case UInt32(MTPPropertyCode.objectFormat.rawValue):
             writer.append(node.format)
         case UInt32(MTPPropertyCode.storageID.rawValue), UInt32(MTPPropertyCode.parentObject.rawValue):
-            writer.append(parameters[1] == UInt32(MTPPropertyCode.storageID.rawValue) ? Self.storageID : node.parent)
+            writer.append(parameters[1] == UInt32(MTPPropertyCode.storageID.rawValue) ? currentStorageID : node.parent)
         default:
             return .response(code: 0xA80A, parameters: [])
         }
@@ -864,7 +910,7 @@ public final class SimulatedPhone: @unchecked Sendable {
 
     private func objectInfo(_ node: Node) -> MTPObjectInfo {
         var info = MTPObjectInfo(
-            storageID: Self.storageID,
+            storageID: currentStorageID,
             format: node.format,
             size: node.isDirectory ? 0 : UInt32(min(node.data.count, Int(MTPObjectInfo.unknownSize))),
             parent: node.parent,

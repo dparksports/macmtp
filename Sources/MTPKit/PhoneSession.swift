@@ -11,8 +11,10 @@ public enum PhoneEvent: Sendable, Equatable {
 
 /// One storage area on the phone: its internal storage or an SD card.
 public struct PhoneStorage: Sendable, Identifiable, Equatable {
-    /// The ID Android uses for the main shared storage.
-    public static let primary: UInt32 = 0x00000001
+    /// The phone's main storage, whichever ID it has. Every call that takes a storage accepts
+    /// this in place of an ID and uses the first one the phone lists, since phones don't agree
+    /// on what that ID is.
+    public static let primary: UInt32 = 0
 
     public let id: UInt32
     public let info: MTPStorageInfo
@@ -29,7 +31,7 @@ public struct PhoneObject: Sendable, Identifiable, Hashable {
     public static let root: UInt32 = 0
 
     /// The top level of a storage, for callers that work in folder paths and may be given "".
-    static func rootObject(storage: UInt32) -> PhoneObject {
+    public static func rootObject(storage: UInt32) -> PhoneObject {
         var info = MTPObjectInfo(storageID: storage, format: MTPObjectFormat.association.rawValue, size: 0, parent: root, filename: "", created: nil, modified: nil)
         info.associationType = 1
         return PhoneObject(handle: root, storageID: storage, parent: root, info: info, datesAreUTC: false)
@@ -99,6 +101,8 @@ public actor PhoneSession {
     private let queue: DispatchQueue
     private let eventContinuation: AsyncStream<PhoneEvent>.Continuation
     private var listingCache: [ListingKey: [PhoneObject]] = [:]
+    /// The storage `PhoneStorage.primary` turned out to be, once it's been asked for.
+    private var defaultStorageID: UInt32?
     private var isOpen = true
 
     private struct ListingKey: Hashable {
@@ -171,20 +175,36 @@ public actor PhoneSession {
                           let change = Self.phoneEvent(from: event) else { continue }
                     continuation.yield(change)
                     // The phone changed behind our back, so cached listings can't be trusted any longer.
-                    Task { await self?.invalidateListings() }
+                    Task { await self?.phoneChanged(change) }
                 } catch MTPTransportError.timeout {
                     continue    // a quiet second; keep listening
-                } catch {
-                    // The transport closed or the phone went away. Ending the stream is how
-                    // whoever holds this session learns that it's over.
-                    self?.log.debug("mtp", "Stopped listening for phone events: \(error)")
-                    continuation.finish()
+                } catch let failure {
+                    let gone: Bool
+                    switch failure as? MTPTransportError {
+                    case .disconnected?, .closed?: gone = true
+                    default: gone = false
+                    }
+                    if gone {
+                        // The phone went away, or the session was closed. Ending the stream is
+                        // how whoever holds this session learns that it's over.
+                        self?.log.debug("mtp", "Stopped listening for phone events: \(failure)")
+                        continuation.finish()
+                    } else {
+                        // The event pipe isn't usable on this phone. That costs change
+                        // notifications, nothing else, so the session carries on without them.
+                        self?.log.warning("mtp", "Not listening for phone events on this phone (\(failure))")
+                    }
                     return
                 }
             }
         }
         thread.name = "macmtp.mtp-events"
         thread.start()
+    }
+
+    private func phoneChanged(_ change: PhoneEvent) {
+        invalidateListings()
+        if case .storageChanged = change { defaultStorageID = nil }
     }
 
     private nonisolated static func phoneEvent(from event: MTPConnection.Event) -> PhoneEvent? {
@@ -254,6 +274,7 @@ public actor PhoneSession {
         parent: UInt32 = PhoneObject.root,
         onBatch: (@Sendable ([PhoneObject]) -> Void)? = nil
     ) async throws -> [PhoneObject] {
+        let storage = try await resolvedStorage(storage)
         let key = ListingKey(storage: storage, parent: parent)
         if let cached = listingCache[key] { return cached }
         let datesAreUTC = quirks.datesAreUTC
@@ -281,6 +302,21 @@ public actor PhoneSession {
     /// Re-reads everything on next access, e.g. after the phone reported a change.
     public func invalidateListings() {
         listingCache = [:]
+    }
+
+    /// The storage to use: `storage` itself, or the phone's main one when that's what was asked
+    /// for. A phone that lists none can't be read, and says why through the error.
+    private func resolvedStorage(_ storage: UInt32) async throws -> UInt32 {
+        guard storage == PhoneStorage.primary else { return storage }
+        if let defaultStorageID { return defaultStorageID }
+        let ids: [UInt32] = try await run { connection, _ in
+            let (response, payload) = try connection.request(.getStorageIDs)
+            try connection.check(response, operation: .getStorageIDs)
+            return MTPByteReader.uint32s(in: payload)
+        }
+        guard let first = ids.first else { throw MTPError.storageUnavailable }
+        defaultStorageID = first
+        return first
     }
 
     public func objectInfo(handle: UInt32) async throws -> PhoneObject {
@@ -393,6 +429,7 @@ public actor PhoneSession {
         name: String? = nil,
         progress: (@Sendable (_ transferred: UInt64, _ total: UInt64) -> Void)? = nil
     ) async throws -> PhoneObject {
+        let storage = try await resolvedStorage(storage)
         let attributes = try FileManager.default.attributesOfItem(atPath: source.path)
         guard let size = (attributes[.size] as? NSNumber)?.uint64Value, size < UInt64(MTPObjectInfo.unknownSize) else {
             throw MTPError.unsupported("files of 4 GB or more")
@@ -460,6 +497,7 @@ public actor PhoneSession {
         in parent: UInt32 = PhoneObject.root,
         storage: UInt32 = PhoneStorage.primary
     ) async throws -> PhoneObject {
+        let storage = try await resolvedStorage(storage)
         let datesAreUTC = quirks.datesAreUTC
         let object: PhoneObject = try await run { connection, cancellation in
             guard !cancellation.isSet else { throw MTPError.cancelled }
@@ -489,6 +527,7 @@ public actor PhoneSession {
     /// uploads into, such as "Download/MacMTP", which needn't exist beforehand.
     @discardableResult
     public func ensureFolder(atPath path: String, storage: UInt32 = PhoneStorage.primary) async throws -> PhoneObject {
+        let storage = try await resolvedStorage(storage)
         let components = path.split(separator: "/").map(String.init)
         guard !components.isEmpty else { return PhoneObject.rootObject(storage: storage) }
         var parent = PhoneObject.root

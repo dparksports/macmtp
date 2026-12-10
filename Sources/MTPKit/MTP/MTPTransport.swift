@@ -53,7 +53,8 @@ public protocol MTPTransport: AnyObject {
     /// Receives up to `buffer.count` bytes and returns how many arrived.
     func read(into buffer: UnsafeMutableRawBufferPointer, timeout: TimeInterval) throws -> Int
     func write(_ buffer: UnsafeRawBufferPointer, timeout: TimeInterval) throws
-    /// Receives one event packet and returns its length, or 0 if none arrived before the timeout.
+    /// Waits for one event packet and returns its length, or 0 if none arrived before the
+    /// timeout. Hardware that can't time out may simply wait until `abort` or `close`.
     func readEvent(into buffer: UnsafeMutableRawBufferPointer, timeout: TimeInterval) throws -> Int
     /// Unblocks a pending transfer from another thread, exactly once.
     func abort()

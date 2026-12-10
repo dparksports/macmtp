@@ -104,7 +104,8 @@ public extension USBDevice {
         registryID: UInt64 = 1,
         serial: String = "PRETENDPX9",
         fileTransferOn: Bool = true,
-        interfaceHeldBy owner: String = ""
+        interfaceHeldBy owner: String = "",
+        openIn holders: [String] = []
     ) -> USBDevice {
         // With file transfer on, Android exposes Still Image (MTP) plus ADB when debugging is
         // enabled. With it off, the phone offers no interface at all beyond ADB.
@@ -122,7 +123,8 @@ public extension USBDevice {
             product: "Pixel 9 (pretend)",
             manufacturer: "Google",
             serial: serial,
-            interfaces: interfaces
+            interfaces: interfaces,
+            holders: holders
         )
     }
 

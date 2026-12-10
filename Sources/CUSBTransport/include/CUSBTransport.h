@@ -17,6 +17,7 @@ extern "C" {
 #endif
 
 #define CUSBX_MAX_INTERFACES 16
+#define CUSBX_MAX_HOLDERS 4
 
 /// One interface of a USB device, as described by its descriptor.
 typedef struct {
@@ -43,6 +44,10 @@ typedef struct {
     char     serial[128];
     uint8_t  interface_count;
     cusbx_interface interfaces[CUSBX_MAX_INTERFACES];
+    /// Processes with a user client attached to the device or an interface of it, as
+    /// "pid 431, ptpcamera": which app has the device open.
+    uint8_t  holder_count;
+    char     holders[CUSBX_MAX_HOLDERS][128];
 } cusbx_device;
 
 /// Result codes used besides IOReturns. IOReturns are negative; these are positive.
@@ -83,7 +88,9 @@ int cusbx_bulk_read(cusbx_transport *transport, uint8_t *buffer, uint32_t *size,
                     uint32_t no_data_timeout_ms, uint32_t completion_timeout_ms);
 /// Sends `size` bytes on the bulk-out pipe. A size of 0 sends a zero-length packet.
 int cusbx_bulk_write(cusbx_transport *transport, const uint8_t *buffer, uint32_t size, uint32_t timeout_ms);
-/// Receives up to `*size` bytes on the interrupt-in pipe.
+/// Receives one event packet on the interrupt-in pipe, of up to `*size` bytes.
+/// macOS can't put a timeout on an interrupt pipe, so this waits until an event arrives or the
+/// transport is aborted or closed, whatever `timeout_ms` says.
 int cusbx_interrupt_read(cusbx_transport *transport, uint8_t *buffer, uint32_t *size, uint32_t timeout_ms);
 /// Unblocks pending transfers from another thread. The transport stays usable.
 int cusbx_abort(cusbx_transport *transport);

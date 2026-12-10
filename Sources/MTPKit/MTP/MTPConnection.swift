@@ -12,6 +12,9 @@ public enum MTPError: Error, LocalizedError, Sendable, Equatable {
     case sizeMismatch(expected: UInt64, received: UInt64)
     case notFound(String)
     case writeFailed(String)
+    /// The phone answers but lists no storage, which it does while locked or before it's been
+    /// allowed to share its files.
+    case storageUnavailable
 
     public var errorDescription: String? {
         switch self {
@@ -34,6 +37,8 @@ public enum MTPError: Error, LocalizedError, Sendable, Equatable {
             return "“\(path)” isn't on the phone."
         case .writeFailed(let detail):
             return "Couldn't write the file: \(detail)"
+        case .storageUnavailable:
+            return "The phone isn't sharing any storage. Unlock it, and allow access if it asks."
         }
     }
 
@@ -274,6 +279,9 @@ public final class MTPConnection: @unchecked Sendable {
         var payload = Data()
         let response = try perform(operation, parameters: parameters) { chunk in
             payload.append(contentsOf: chunk)
+        }
+        if payload.count <= 64 {
+            log.debug("mtp", "  \(payload.map { String(format: "%02x", $0) }.joined(separator: " "))")
         }
         return (response, payload)
     }
